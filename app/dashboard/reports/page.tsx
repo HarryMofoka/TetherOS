@@ -52,18 +52,31 @@ export default function ReportsPage() {
               </div>
             </div>
             
-            {/* Mock complex chart using SVG */}
+            {/* Deterministic 14-day velocity series (avoids non-deterministic Math.random() in SSR/render) */}
             <div className="h-64 w-full flex items-end justify-between gap-2">
-              {Array.from({ length: 14 }).map((_, i) => {
-                const h1 = 30 + Math.random() * 60;
-                const h2 = 20 + Math.random() * 50;
+              {[
+                { day: "Day 1", focus: 48, tasks: 35 },
+                { day: "Day 2", focus: 62, tasks: 44 },
+                { day: "Day 3", focus: 55, tasks: 52 },
+                { day: "Day 4", focus: 74, tasks: 60 },
+                { day: "Day 5", focus: 68, tasks: 48 },
+                { day: "Day 6", focus: 42, tasks: 30 },
+                { day: "Day 7", focus: 50, tasks: 38 },
+                { day: "Day 8", focus: 78, tasks: 64 },
+                { day: "Day 9", focus: 82, tasks: 58 },
+                { day: "Day 10", focus: 70, tasks: 54 },
+                { day: "Day 11", focus: 86, tasks: 66 },
+                { day: "Day 12", focus: 76, tasks: 60 },
+                { day: "Day 13", focus: 64, tasks: 46 },
+                { day: "Day 14", focus: 88, tasks: 72 },
+              ].map((point) => {
                 return (
-                  <div key={i} className="flex flex-col gap-1 w-full items-center group cursor-pointer">
+                  <div key={point.day} className="flex flex-col gap-1 w-full items-center group cursor-pointer">
                     <div className="w-full flex items-end justify-center gap-1 h-full relative opacity-80 group-hover:opacity-100 transition-opacity">
-                      <div className="w-1/2 bg-[color:var(--brand-blue)] rounded-t-sm transition-all" style={{ height: `${h1}%` }} />
-                      <div className="w-1/2 bg-orange-400 rounded-t-sm transition-all" style={{ height: `${h2}%` }} />
+                      <div className="w-1/2 bg-[color:var(--brand-blue)] rounded-t-sm transition-all" style={{ height: `${point.focus}%` }} />
+                      <div className="w-1/2 bg-orange-400 rounded-t-sm transition-all" style={{ height: `${point.tasks}%` }} />
                     </div>
-                    <div className="text-[9px] text-muted-foreground mt-2">{i + 1} Feb</div>
+                    <div className="text-[9px] text-muted-foreground mt-2">{point.day}</div>
                   </div>
                 );
               })}
