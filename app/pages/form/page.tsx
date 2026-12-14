@@ -135,7 +135,16 @@ export default function GoalAndTaskFormPage() {
               className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground transition-colors"
             />
           </div>
-          <button onClick={() => { setSuccessMsg("Habit created!"); setHabitName(""); }} className="w-full rounded-xl bg-foreground text-background py-3 text-sm font-bold hover:opacity-90 transition-opacity">
+          <button
+            type="button"
+            onClick={() => {
+              if (!habitName.trim()) return;
+              if (typeof addHabit === "function") addHabit(habitName.trim());
+              setSuccessMsg("Habit created!");
+              setHabitName("");
+            }}
+            className="w-full rounded-xl bg-foreground text-background py-3 text-sm font-bold hover:opacity-90 transition-opacity"
+          >
             Save Habit Tracker
           </button>
         </div>
@@ -155,7 +164,18 @@ export default function GoalAndTaskFormPage() {
               className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-foreground transition-colors"
             />
           </div>
-          <button onClick={() => { setSuccessMsg("Project initialized!"); setProjectName(""); }} className="w-full rounded-xl bg-foreground text-background py-3 text-sm font-bold hover:opacity-90 transition-opacity">
+          <button
+            type="button"
+            onClick={() => {
+              if (!projectName.trim()) return;
+              if (typeof addProject === "function") {
+                addProject({ name: projectName.trim(), dueDate: projectDueDate, status: "In Progress", progress: 0 });
+              }
+              setSuccessMsg("Project initialized!");
+              setProjectName("");
+            }}
+            className="w-full rounded-xl bg-foreground text-background py-3 text-sm font-bold hover:opacity-90 transition-opacity"
+          >
             Initialize Project Roadmap
           </button>
         </div>
