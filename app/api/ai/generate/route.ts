@@ -11,6 +11,52 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing action or prompt" }, { status: 400 });
     }
 
+    // Attempt live OpenAI completion when server or BYOK key is configured; fall back offline cleanly.
+    const resolvedKey =
+      (typeof apiKey === "string" && apiKey.trim().startsWith("sk-") ? apiKey.trim() : "") ||
+      process.env.OPENAI_API_KEY ||
+      "";
+    if (resolvedKey && (!provider || provider === "openai")) {
+      try {
+        const res = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${resolvedKey}`,
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            messages: [
+              {
+                role: "system",
+                content:
+                  "You are TetherOS, a concise productivity and accountability companion. Respond clearly and practically.",
+              },
+              { role: "user", content: `[${action || "chat"}] ${prompt || ""}` },
+            ],
+            max_tokens: 400,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            choices?: Array<{ message?: { content?: string } }>;
+          };
+          const reply = data.choices?.[0]?.message?.content?.trim();
+          if (reply) {
+            return NextResponse.json({
+              success: true,
+              action: action || "chat",
+              reply,
+              provider: "openai",
+              timestamp: new Date().toISOString(),
+            });
+          }
+        }
+      } catch {
+        // Fall through to deterministic offline response
+      }
+    }
+
     // 1. AI Task Breakdown Generator
     if (action === "breakdown_task") {
       const taskTitle = prompt || "Complex Project Task";
