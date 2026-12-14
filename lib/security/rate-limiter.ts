@@ -9,9 +9,16 @@ interface RateLimitStore {
 }
 
 const ipMap = new Map<string, RateLimitStore>();
+const MAX_ENTRIES = 10_000;
 
 export function checkRateLimit(ip: string, limit = 60, windowMs = 60000): { allowed: boolean; remaining: number } {
   const now = Date.now();
+  // Prune expired entries to prevent unbounded memory growth in long-lived servers.
+  if (ipMap.size > MAX_ENTRIES) {
+    for (const [key, entry] of ipMap.entries()) {
+      if (now > entry.resetTime) ipMap.delete(key);
+    }
+  }
   const record = ipMap.get(ip);
 
   if (!record || now > record.resetTime) {
