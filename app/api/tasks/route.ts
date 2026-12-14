@@ -1,21 +1,23 @@
 import { NextResponse } from "next/server";
 import { sanitizeObject } from "@/lib/security/sanitizer";
 import { prisma } from "@/lib/prisma";
+import { getAuthenticatedUser } from "@/lib/auth/session";
 
-export async function GET(request: Request) {
+const VALID_PRIORITIES = new Set(["HIGH", "MEDIUM", "LOW"]);
+
+export async function GET() {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get("userId");
-
+    const user = await getAuthenticatedUser();
     if (process.env.DATABASE_URL) {
+      if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       const dbTasks = await prisma.task.findMany({
-        where: userId ? { userId } : undefined,
+        where: { userId: user.id },
         orderBy: { createdAt: "desc" },
       });
       return NextResponse.json({ tasks: dbTasks });
     }
     return NextResponse.json({ tasks: [] });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch tasks" }, { status: 500 });
   }
 }
@@ -24,14 +26,24 @@ export async function POST(request: Request) {
   try {
     const rawBody = await request.json();
     const body = sanitizeObject(rawBody);
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    if (!title || title.length > 200) {
+      return NextResponse.json({ error: "Task title is required (1-200 chars)." }, { status: 400 });
+    }
+    const rawPriority = typeof body.priority === "string" ? body.priority.toUpperCase() : "MEDIUM";
+    if (!VALID_PRIORITIES.has(rawPriority)) {
+      return NextResponse.json({ error: "Invalid priority value." }, { status: 400 });
+    }
 
-    if (process.env.DATABASE_URL && body.userId) {
+    if (process.env.DATABASE_URL) {
+      const user = await getAuthenticatedUser();
+      if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       const created = await prisma.task.create({
         data: {
-          userId: body.userId,
-          title: body.title || "Untitled Task",
+          userId: user.id,
+          title,
           tag: body.tag || "Personal",
-          priority: (body.priority?.toUpperCase() as "HIGH" | "MEDIUM" | "LOW") || "MEDIUM",
+          priority: rawPriority as "HIGH" | "MEDIUM" | "LOW",
           status: body.status === "Done" ? "DONE" : body.status === "In Progress" ? "IN_PROGRESS" : "TODO",
         },
       });
@@ -39,14 +51,14 @@ export async function POST(request: Request) {
     }
 
     const newTask = {
-      id: Math.random().toString(36).substring(2, 9),
-      title: body.title || "Untitled Task",
+      id: crypto.randomUUID(),
+      title,
       tag: body.tag || "Personal",
       priority: body.priority || "Medium",
       status: body.status || "To Do",
     };
     return NextResponse.json({ task: newTask }, { status: 201 });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
   }
 }
@@ -60,19 +72,26 @@ export async function PATCH(request: Request) {
     if (!id) return NextResponse.json({ error: "Missing Task ID" }, { status: 400 });
 
     if (process.env.DATABASE_URL) {
-      const updated = await prisma.task.update({
-        where: { id },
+      const user = await getAuthenticatedUser();
+      if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      const updated = await prisma.task.updateMany({
+        where: { id, userId: user.id },
         data: {
           ...(title && { title }),
           ...(status && { status: status === "Done" ? "DONE" : status === "In Progress" ? "IN_PROGRESS" : "TODO" }),
-          ...(priority && { priority: priority.toUpperCase() as "HIGH" | "MEDIUM" | "LOW" }),
+          ...(priority && VALID_PRIORITIES.has(String(priority).toUpperCase()) && {
+            priority: String(priority).toUpperCase() as "HIGH" | "MEDIUM" | "LOW",
+          }),
         },
       });
-      return NextResponse.json({ success: true, task: updated });
+      if (updated.count === 0) {
+        return NextResponse.json({ error: "Task not found" }, { status: 404 });
+      }
+      return NextResponse.json({ success: true });
     }
 
     return NextResponse.json({ success: true });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: "Failed to update task" }, { status: 500 });
   }
 }
@@ -85,12 +104,17 @@ export async function DELETE(request: Request) {
     if (!id) return NextResponse.json({ error: "Missing Task ID" }, { status: 400 });
 
     if (process.env.DATABASE_URL) {
-      await prisma.task.delete({ where: { id } });
+      const user = await getAuthenticatedUser();
+      if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      const deleted = await prisma.task.deleteMany({ where: { id, userId: user.id } });
+      if (deleted.count === 0) {
+        return NextResponse.json({ error: "Task not found" }, { status: 404 });
+      }
       return NextResponse.json({ success: true });
     }
 
     return NextResponse.json({ success: true });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: "Failed to delete task" }, { status: 500 });
   }
 }
